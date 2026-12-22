@@ -3,13 +3,19 @@
 #include <cmath>
 
 #if defined(ESP32)
+#include <soc/soc_caps.h>
+#endif
+
+// The original ESP32 has no usable temperature sensor.
+#if defined(ESP32) && SOC_TEMP_SENSOR_SUPPORTED
+#define HAS_CHIP_TEMPERATURE 1
 #include <driver/temperature_sensor.h>
 #elif !defined(ARDUINO)
 #include <cstdio>
 #endif
 
 float chip_temperature_celsius() {
-#if defined(ESP32)
+#if defined(HAS_CHIP_TEMPERATURE)
 	static temperature_sensor_handle_t handle = nullptr;
 	if (!handle) {
 		temperature_sensor_handle_t candidate = nullptr;

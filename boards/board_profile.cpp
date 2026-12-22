@@ -1,4 +1,5 @@
 #include "board_profile.h"
+#include "relay_board.h"
 
 #if defined(ESP8266)
 #include <pgmspace.h>
@@ -136,6 +137,11 @@ void select(ProfileId id) {
 	case PROFILE_OSPI_BOARD:
 		profile = &OSPI_PROFILE;
 		break;
+#if defined(OS_RELAY_BOARD)
+	case PROFILE_RELAY_BOARD:
+		profile = &RELAY_BOARD.profile;
+		break;
+#endif
 	case PROFILE_DEMO_BOARD:
 		profile = &DEMO_PROFILE;
 		break;

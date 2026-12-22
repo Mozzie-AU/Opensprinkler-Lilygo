@@ -12,6 +12,7 @@
 
 class SSD1306Display : public SSD1306 {
 public:
+	bool present = true;
 	SSD1306Display(uint8_t _addr, uint8_t _sda, uint8_t _scl)
 			: SSD1306(_addr, _sda, _scl) {
 		cx = 0;
@@ -27,6 +28,9 @@ public:
 		fontHeight = 16;
 	}
 	void clear() { SSD1306::clear(); }
+	// Without a panel every refresh is a long run of failed I2C writes.
+	void set_present(bool value) { present = value; }
+	void display() override { if (present) SSD1306::display(); }
 	void clear(int start, int end) {
 		setColor(BLACK);
 		fillRect(0, (start + 1) * fontHeight, 128, (end - start + 1) * fontHeight);

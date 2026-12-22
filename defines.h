@@ -388,6 +388,7 @@ enum {
 
 /** Hardware defines */
 #include "boards/board_profile.h"
+#include "boards/relay_board.h"
 
 // Compatibility names for callers while pin access migrates to board profiles.
 #define PIN_BUTTON_1    (osboard::active().pins.buttons[0])
@@ -440,6 +441,20 @@ enum {
 	#define RTC_I2CADDR      osboard::RTC_ADDRESS
 	#define CH224_I2CADDR    osboard::CH224_ADDRESS
 
+	#if defined(OS_RELAY_BOARD)
+	// Relay boards have no current sensing, external flash or wired Ethernet yet.
+	#define PIN_CURR_SENSE   osboard::UNUSED_PIN
+	#define PIN_FLASH_CS     osboard::UNUSED_PIN
+	#define PIN_ETHER_IRQ    osboard::UNUSED_PIN
+	#define PIN_ETHER_RESET  osboard::UNUSED_PIN
+	#define PIN_ETHER_CS     osboard::UNUSED_PIN
+	#define PIN_SPI_MOSI     osboard::UNUSED_PIN
+	#define PIN_SPI_MISO     osboard::UNUSED_PIN
+	#define PIN_SPI_SCK      osboard::UNUSED_PIN
+	#define PIN_I2C_SCL      osboard::RELAY_BOARD.i2c_scl
+	#define PIN_I2C_SDA      osboard::RELAY_BOARD.i2c_sda
+	#define PIN_FREE_LIST    RELAY_BOARD_FREE_GPIO
+	#else
 	#define PIN_CURR_SENSE   osboard::OS40_CURRENT_SENSE_PIN
 	#define PIN_FLASH_CS     osboard::OS40_EXTERNAL_FLASH_CS_PIN
 	#define PIN_ETHER_IRQ    osboard::OS40_ETHERNET_IRQ_PIN
@@ -450,10 +465,11 @@ enum {
 	#define PIN_SPI_SCK      osboard::OS40_SPI_CLOCK_PIN
 	#define PIN_I2C_SCL      osboard::OS40_I2C_CLOCK_PIN
 	#define PIN_I2C_SDA      osboard::OS40_I2C_DATA_PIN
+	#define PIN_FREE_LIST    {}
+	#endif
 	#define ETHER_SPI_CLOCK  osboard::ETHERNET_SPI_CLOCK_HZ
 	#define ETHER_BUFFER_SIZE 4096
 	#define ETHER_BUFFER_ALLOC_SIZE ETHER_BUFFER_SIZE
-	#define PIN_FREE_LIST    {}
 
 	#define USE_DISPLAY
 

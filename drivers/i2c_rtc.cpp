@@ -27,6 +27,7 @@
 #if defined(ARDUINO)
 
 #include "i2c_rtc.h"
+#include "../boards/relay_board.h"
 #include <Wire.h>
 
 static uint8_t _addrs[] = {DS1307_ADDR, MCP7940_ADDR, PCF8563_ADDR};
@@ -35,7 +36,11 @@ uint8_t I2CRTC::addr = 0;
 
 I2CRTC::I2CRTC()
 {
+#if !defined(OS_RELAY_BOARD)
 	Wire.begin();
+#endif
+	// Relay boards: this runs before setup(), and the default I2C pins may be
+	// relays (GPIO 21 on the T-Relay). OpenSprinkler::begin() opens the bus.
 }
 
 bool I2CRTC::exists() {

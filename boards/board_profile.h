@@ -15,6 +15,7 @@ enum ProfileId : uint8_t {
 	PROFILE_OS_40,
 	PROFILE_OSPI_BOARD,
 	PROFILE_DEMO_BOARD,
+	PROFILE_RELAY_BOARD, // see relay_board.h
 };
 
 enum Capability : uint8_t {

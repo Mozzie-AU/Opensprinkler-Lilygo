@@ -63,7 +63,7 @@ void remember_off(RuntimeQueueStruct& q, time_os_t now) {
 void record_stop(RuntimeQueueStruct& q, time_os_t now) {
 	#if defined(ARDUINO)
 	const int16_t current = static_cast<int16_t>(os.read_current(true));
-	if (current < os.get_imin() && (os.hw_type == HW_TYPE_AC || os.hw_type == HW_TYPE_DC)) {
+	if (current < os.get_imin() && os.status.has_curr_sense && (os.hw_type == HW_TYPE_AC || os.hw_type == HW_TYPE_DC)) {
 		notif.add(NOTIFY_CURR_ALERT, q.sid, current, CURR_ALERT_TYPE_UNDER);
 	}
 	#endif
@@ -430,7 +430,7 @@ void turn_off_station(unsigned char sid, time_os_t curr_time, unsigned char shif
 	#if defined(ARDUINO)
 	int16_t current = (int16_t)os.read_current(true);
 	int16_t imin = os.get_imin();
-	if((current < imin) && (os.hw_type==HW_TYPE_AC || os.hw_type==HW_TYPE_DC)) {
+	if((current < imin) && os.status.has_curr_sense && (os.hw_type==HW_TYPE_AC || os.hw_type==HW_TYPE_DC)) {
 		notif.add(NOTIFY_CURR_ALERT, sid, current, CURR_ALERT_TYPE_UNDER);
 	}
 	#endif

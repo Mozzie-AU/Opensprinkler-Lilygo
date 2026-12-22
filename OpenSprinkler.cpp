@@ -22,6 +22,7 @@
  */
 
 #include "OpenSprinkler.h"
+#include "drivers/relay_output.h"
 #include "services/sensor_ports.h"
 #include "platform/sensor_input.h"
 
@@ -764,6 +765,9 @@ void OpenSprinkler::update_dev() {
 /** Initialize LCD */
 #if defined(USE_DISPLAY)
 void OpenSprinkler::lcd_start() {
+	#if defined(OS_RELAY_BOARD)
+	lcd.set_present(detect_i2c(osboard::LCD_ADDRESS)); // the OLED is optional
+	#endif
 	// initialize SSD1306
 	lcd.init();
 	lcd.begin();
@@ -832,6 +836,17 @@ void OpenSprinkler::begin() {
 	/* detect expanders */
 	for(unsigned char i=0;i<(MAX_NUM_BOARDS)/2;i++)
 		expanders[i] = NULL;
+	detect_expanders();
+
+#elif defined(ESP32) && defined(OS_RELAY_BOARD)
+	// Relays first: they must be off before anything slower runs.
+	drio = new RelayOutput(osboard::RELAY_BOARD);
+	osboard::select(osboard::PROFILE_RELAY_BOARD);
+	Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
+	hw_type = HW_TYPE_AC; // dry contacts, normally switching 24VAC
+	gpio_set_main_expander(drio);
+	analogReadResolution(12);
+	for(unsigned char i=0;i<(MAX_NUM_BOARDS)/2;i++) expanders[i] = NULL;
 	detect_expanders();
 
 #elif defined(ESP32)
@@ -934,7 +949,7 @@ void OpenSprinkler::begin() {
 	}
 
 #if defined(ARDUINO)
-		status.has_curr_sense = 1;  // OpenSprinkler v3/v4 have current sensing
+		status.has_curr_sense = (PIN_CURR_SENSE != osboard::UNUSED_PIN);  // OpenSprinkler v3/v4 have current sensing
 		// measure baseline current
 		baseline_current = 80;
 #endif
@@ -1444,6 +1459,7 @@ void OpenSprinkler::sensor_resetall() {
 /** Read current in milliamps using the platform-specific ADC calibration. */
 #if defined(ARDUINO)
 uint16_t OpenSprinkler::read_current(bool use_ema) {
+	if (!status.has_curr_sense) return 0;
 	static uint16_t ema = 0; // exponential moving average
 	uint16_t curr;
 #if defined(ESP8266)

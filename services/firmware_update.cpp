@@ -150,6 +150,8 @@ bool FirmwareUpdateService::configured() const {
 const char *FirmwareUpdateService::target() const {
 #if defined(ESP8266)
 	return "os3-esp8266";
+#elif defined(OS_RELAY_BOARD)
+	return osboard::RELAY_BOARD.update_target;
 #elif defined(ESP32) && defined(OS4_FLASH_N8)
 	return "os4-esp32c6-n8";
 #else
@@ -159,6 +161,8 @@ const char *FirmwareUpdateService::target() const {
 
 const char *FirmwareUpdateService::file_extension() const {
 #if defined(ESP8266)
+	return ".bin";
+#elif defined(OS_RELAY_BOARD)
 	return ".bin";
 #elif defined(ESP32) && defined(OS4_FLASH_N8)
 	return ".bin32n8";
@@ -284,7 +288,7 @@ bool FirmwareUpdateService::valid_image_header(const uint8_t header[16]) const {
 	return chip_id != 0x000D && entry >= 0x40000000UL && entry < 0x40400000UL;
 #else
 	uint16_t chip_id = (uint16_t)header[12] | ((uint16_t)header[13] << 8);
-	return chip_id == 0x000D;
+	return chip_id == CONFIG_IDF_FIRMWARE_CHIP_ID;
 #endif
 }
 
