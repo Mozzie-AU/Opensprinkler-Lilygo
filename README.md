@@ -5,6 +5,7 @@ to ESP32 relay boards, starting with the 4-channel LilyGO T-Relay.
 **Early version:** it builds and flashes, but bench testing isn't finished.
 
 - **[Simple phone guide](docs/phone-guide.md)**: WiFi, the app and everyday watering, in plain English
+- **[Download the firmware](https://github.com/Mozzie-AU/Opensprinkler-Lilygo/releases)**: ready-built files for the 4-channel T-Relay
 - **[Technical notes](docs/relay-boards.md)**: wiring, pin map, flashing, bench tests and adding a board
 
 Licensed under the GPL, as upstream (see LICENSE.txt).
@@ -82,8 +83,10 @@ Full wiring and pin map: [docs/relay-boards.md](docs/relay-boards.md).
 
 ## Updating the firmware
 
-- **Over WiFi:** open `http://<board address>/update` and upload `firmware.bin`.
-- **Over USB:** flash `firmware.factory.bin` at `0x0` without erasing.
+Download the files from [Releases](https://github.com/Mozzie-AU/Opensprinkler-Lilygo/releases).
+
+- **Over WiFi:** open `http://<board address>/update` and upload the file ending in `-update.bin`.
+- **Over USB:** flash the file ending in `-factory.bin` at `0x0` without erasing.
 
 Both keep settings, programs and WiFi details. Export a backup from the app first
 (side menu > **Export Configuration**).

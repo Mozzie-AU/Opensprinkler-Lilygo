@@ -35,6 +35,9 @@ HTTP or Remote stations (a Remote station can be a second controller).
 
 ## Flashing
 
+Ready-built files are on the [Releases](https://github.com/Mozzie-AU/Opensprinkler-Lilygo/releases)
+page: `-factory.bin` is PlatformIO's `firmware.factory.bin`, and `-update.bin` is `firmware.bin`.
+
 The 4-channel board needs LilyGO's T-U2T adapter. For the first install, write
 `firmware.factory.bin` at address `0x0`, either way:
 
