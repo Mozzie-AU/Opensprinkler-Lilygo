@@ -9,6 +9,7 @@
 // No other source file should need to know the board's name.
 #if defined(OS_BOARD_LILYGO_T_RELAY_4) || defined(OS_BOARD_LILYGO_T_RELAY_S3)
 #define OS_RELAY_BOARD 1
+#define OS_WIFI_FALLBACK 1 // setup hotspot when WiFi is lost, see services/wifi_fallback.h
 #endif
 
 namespace osboard {
@@ -26,7 +27,9 @@ struct RelayBoard {
 	uint8_t zone_pins[8];        // RELAY_OUTPUT_GPIO only
 	uint8_t sr_data, sr_clock, sr_latch, sr_enable; // shift register only; enable is active low
 	uint8_t i2c_sda, i2c_scl;    // optional OLED (0x3C), RTC and zone expanders (0x24+)
-	BoardProfile profile;        // buttons and sensors
+	uint8_t setup_button;        // to GND; hold 5 s to open the WiFi setup hotspot
+	uint8_t status_led;          // lit when low; patterns are in services/status_led.h
+	BoardProfile profile;        // menu buttons and sensors
 };
 
 constexpr uint8_t NOPIN = UNUSED_PIN;
@@ -41,7 +44,8 @@ constexpr RelayBoard RELAY_BOARD = {
 	{21, 19, 18, 5, NOPIN, NOPIN, NOPIN, NOPIN},
 	NOPIN, NOPIN, NOPIN, NOPIN,
 	33, 32,
-	{{{15, NOPIN, 2}, {4, 14, NOPIN, NOPIN}, {NOPIN, NOPIN, NOPIN, NOPIN},
+	15, 25,
+	{{{NOPIN, NOPIN, NOPIN}, {4, 14, NOPIN, NOPIN}, {NOPIN, NOPIN, NOPIN, NOPIN},
 	  NOPIN, NOPIN, NOPIN, NOPIN, NOPIN, NOPIN, NOPIN, NOPIN},
 	 2, CAP_NONE, 0},
 };
@@ -58,6 +62,7 @@ constexpr RelayBoard RELAY_BOARD = {
 	{NOPIN, NOPIN, NOPIN, NOPIN, NOPIN, NOPIN, NOPIN, NOPIN},
 	7, 5, 6, 4,
 	16, 17,
+	0, NOPIN,
 	{{{NOPIN, NOPIN, NOPIN}, {NOPIN, NOPIN, NOPIN, NOPIN}, {NOPIN, NOPIN, NOPIN, NOPIN},
 	  NOPIN, NOPIN, NOPIN, NOPIN, NOPIN, NOPIN, NOPIN, NOPIN},
 	 0, CAP_NONE, 0},

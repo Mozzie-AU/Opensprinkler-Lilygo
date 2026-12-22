@@ -211,15 +211,21 @@ function setConfigDisabled(disabled) {
   var controls=document.querySelectorAll('#div_input input,#div_input button');
   for(var i=0;i<controls.length;i++) controls[i].disabled=disabled;
 }
-var tci, ssids, selectedSsid=-1;
+var tci, ssids, selectedSsid=-1, tries=0;
 function tryConnect() {
+  if(++tries>40) {
+    clearInterval(tci);
+    id('msg').innerHTML='<b><font color=red>Could not connect.</font></b><br>Check the password, and that the network is 2.4 GHz, then try again.';
+    id('butt').innerHTML='Submit';id('butt').disabled=false;setConfigDisabled(false);
+    return;
+  }
   var xhr=new XMLHttpRequest();
   xhr.onreadystatechange=function() {
     if(xhr.readyState==4 && xhr.status==200) {
     var jd=JSON.parse(xhr.responseText);
     if(jd.ip==0) return;
     var ip=''+(jd.ip%256)+'.'+((jd.ip/256>>0)%256)+'.'+(((jd.ip/256>>0)/256>>0)%256)+'.'+(((jd.ip/256>>0)/256>>0)/256>>0);
-    id('msg').innerHTML='<b><font color=green>Connected! Device IP: '+ip+'</font></b><br>Device is rebooting. Switch back to<br>the above WiFi network, and then<br>click the button below to redirect.'
+    id('msg').innerHTML='<b><font color=green>Connected! Device IP: '+ip+'</font></b><br>Write this address down. Switch back to<br>the above WiFi network, and then<br>click the button below to redirect.'
     id('butt').innerHTML='Go to '+ip;id('butt').disabled=false;
     id('butt').onclick=function rd(){window.open('http://'+ip);}
     clearInterval(tci);
@@ -236,7 +242,7 @@ function sf() {
       var jd=JSON.parse(xhr.responseText);
       if(jd.result==1) { id('butt').innerHTML='Connecting...';
       id('msg').innerHTML='<font color=gray>Connecting, please wait...</font>';
-      tci=setInterval(tryConnect, 1000); return; }
+      tries=0;tci=setInterval(tryConnect, 1000); return; }
       id('msg').innerHTML='<b><font color=red>Error code: '+jd.result+', item: '+jd.item+'</font></b>';
       id('butt').innerHTML='Submit';
       setConfigDisabled(false);

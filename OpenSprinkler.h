@@ -489,6 +489,7 @@ public:
 	static void config_ip();
 	static void save_network_ip();
 	static void reset_to_ap();
+	static void load_wifi_config();
 	static unsigned char state;
 	static void setup_pd_voltage();
 

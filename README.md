@@ -26,16 +26,43 @@ The firmware has its own setup page, so no extra tool is needed.
 Reserve the address in your router so it doesn't change. The browser interface needs
 internet access to load; watering programs run on the board without it.
 
-### Changing WiFi later
+### If WiFi is lost or changes
 
-There is **no automatic hotspot fallback**. If the board can't join its saved network it
-keeps retrying and does not reopen the setup page.
+After **5 minutes** without WiFi the setup hotspot opens by itself. Join `OS_xxxxxx`, open
+<http://192.168.4.1> and enter the new details.
 
-- **Board still reachable:** Edit Options > Reset > **Reset Wireless Settings**, then repeat the setup.
-- **Board not reachable:** erase the whole flash, then flash again. This also wipes programs
-  and settings. Flashing without erasing keeps the old WiFi details.
+- Watering programs keep running and the board does not reboot.
+- It keeps trying the old network, and closes the hotspot when that comes back.
+- New details are saved only if they connect, so a typo can't lose the old ones.
+- To open the hotspot at any time, hold the **setup button** (GPIO 15 to GND) for 5 seconds.
+  Unused, it closes after 10 minutes.
 
-The official button combination for this needs button 2, which isn't assigned on the T-Relay.
+The hotspot has no password, so while it is open anyone in range can move the board to another
+network. Controlling watering still needs the device password.
+
+## Status light
+
+| Red light | Meaning |
+|---|---|
+| Solid for a few seconds at power-up | Starting |
+| One short blip every 5 seconds | **All is well**: online, no faults |
+| Slow, even blink (1 s on, 1 s off) | Trying to join WiFi. Watering still runs |
+| Fast, even blink (4 a second) | WiFi setup hotspot is open |
+| Groups of flashes with a 2 second pause | Count the flashes and use the table below |
+| Stays solid, or stays dark | Firmware not running. Power off and on |
+
+| Flashes | Meaning | What to do |
+|---|---|---|
+| 2 | Watering on hold: rain delay, rain or soil sensor, or paused | Usually nothing |
+| 3 | Watering switched off in the app | Side menu > Enable Operation |
+| 4 | Clock not set | Check the internet connection. **Programs can run at the wrong time** |
+| 5 | No weather update for over a day | Check internet and weather settings |
+| 6 | Settings storage failed | Back up, erase and re-flash |
+| 7 | Restarted because the supply voltage dipped | Check the power supply and wiring |
+| 8 | Restarted after a crash | If it repeats, report it |
+
+Several codes take turns. Codes show only while online; the WiFi patterns come first.
+Codes 7 and 8 clear after a day or at the next normal restart.
 
 ---
 

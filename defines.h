@@ -170,6 +170,7 @@ enum {
 #define OS_STATE_CONNECTED      2
 #define OS_STATE_TRY_CONNECT    3
 #define OS_STATE_WAIT_REBOOT    4
+#define OS_STATE_WIFI_SETUP     5 // setup hotspot open while the controller keeps running
 
 #define LED_FAST_BLINK 100
 #define LED_SLOW_BLINK 500

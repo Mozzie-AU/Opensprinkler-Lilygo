@@ -61,7 +61,7 @@ test-updater-page:
 
 .PHONY: test-api
 test-api: test-updater-security
-test-api: test-hostname test-board-profiles test-relay-output test-hardware-detection test-storage-files test-sprinkler-log test-firmware-release test-buffer-filler test-string-buffer test-sensor-units test-system-internal-sensor test-weather-sensor-cache test-weather-failsafe test-output-sequencer test-bundle-codec test-w5500-frame test-ch390 test-ethernet-lifecycle test-flow-rate-window test-cycle-soak test-cycle-scheduler test-runtime-queue test-station-extra
+test-api: test-hostname test-board-profiles test-relay-output test-wifi-fallback test-status-led test-hardware-detection test-storage-files test-sprinkler-log test-firmware-release test-buffer-filler test-string-buffer test-sensor-units test-system-internal-sensor test-weather-sensor-cache test-weather-failsafe test-output-sequencer test-bundle-codec test-w5500-frame test-ch390 test-ethernet-lifecycle test-flow-rate-window test-cycle-soak test-cycle-scheduler test-runtime-queue test-station-extra
 	python3 -B -m unittest tests/test_esp8266_stack_guard.py
 	$(MAKE) clean
 	$(MAKE) VERSION=DEMO EXTRA_CXXFLAGS="-DHTTP_PORT=$(TEST_HTTP_PORT) -DWEATHER_RESPONSE_TEST_MAX_AGE_MS=2000"
@@ -121,6 +121,18 @@ test-station-extra:
 test-board-profiles:
 	@set -e; output=$$(mktemp); trap 'rm -f "$$output"' EXIT; \
 		$(CXX) -std=gnu++14 -I. tests/board_profile_test.cpp boards/board_profile.cpp -o "$$output"; \
+		"$$output"
+
+.PHONY: test-status-led
+test-status-led:
+	@set -e; output=$$(mktemp); trap 'rm -f "$$output"' EXIT; \
+		$(CXX) -std=gnu++17 -Wall -Wextra -I. tests/status_led_test.cpp -o "$$output"; \
+		"$$output"
+
+.PHONY: test-wifi-fallback
+test-wifi-fallback:
+	@set -e; output=$$(mktemp); trap 'rm -f "$$output"' EXIT; \
+		$(CXX) -std=gnu++17 -Wall -Wextra -I. tests/wifi_fallback_test.cpp -o "$$output"; \
 		"$$output"
 
 .PHONY: test-relay-output

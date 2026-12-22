@@ -35,6 +35,9 @@
 #include "storage/logging.h"
 #include "services/notifier.h"
 #include "services/firmware_update.h"
+#include "services/wifi_fallback.h"
+#include "services/status_led.h"
+#include "services/weather_failsafe.h"
 #include "sensors/flow_rate.h"
 #include "sensors/flow_rate_window.h"
 
@@ -504,6 +507,129 @@ void reboot_in(uint32_t ms) {
 void handle_web_request(char *p);
 #endif
 
+#if defined(OS_WIFI_FALLBACK)
+#include <esp_system.h>
+extern bool wifi_setup_active;
+extern bool wifi_setup_submitted;
+extern String wifi_setup_bssid;
+void start_wifi_setup();
+void stop_wifi_setup();
+
+static void begin_wifi_attempt() {
+	WiFi.disconnect(false, false);
+	delay(100);
+	os.config_ip();
+	WiFi.begin(os.wifi_ssid.c_str(), os.wifi_pass.c_str());
+}
+
+static uint16_t status_led_codes() {
+	extern bool storage_mounted;
+	static const esp_reset_reason_t reason = esp_reset_reason();
+	constexpr uint32_t DAY = 86400UL;
+	uint16_t codes = 0;
+
+	bool held = os.status.rain_delayed || os.status.pause_state;
+	for (uint8_t i = 0; i < NUM_SENSORS && !held; i++) {
+		if (!sensor_available(i)) continue;
+		const uint8_t type = os.iopts[sensor_iopt_keys[i].type];
+		held = (type == SENSOR_TYPE_RAIN || type == SENSOR_TYPE_SOIL) && os.sn_sensors[i].active;
+	}
+	if (held) codes |= StatusLed::mask(StatusLed::HELD_BY_RAIN);
+	if (!os.status.enabled) codes |= StatusLed::mask(StatusLed::SWITCHED_OFF);
+
+	const time_os_t now = os.now_tz();
+	const bool clock_set = now > 1700000000UL; // an unset clock starts at 1970
+	if (!clock_set) codes |= StatusLed::mask(StatusLed::CLOCK_NOT_SET);
+
+	// Weather is fetched about every 6 hours; allow a day of misses.
+	static uint32_t uptime = 0, last_second = 0;
+	if (millis() - last_second >= 1000) { last_second += 1000; uptime++; }
+	if (clock_set && weather_method_uses_remote_scale(os.iopts[IOPT_USE_WEATHER]) && uptime > DAY &&
+		now > os.checkwt_success_lasttime + DAY) codes |= StatusLed::mask(StatusLed::WEATHER_STALE);
+
+	if (!storage_mounted) codes |= StatusLed::mask(StatusLed::STORAGE_FAILED);
+
+	if (uptime < DAY) { // restart reasons are shown for the first day
+		if (reason == ESP_RST_BROWNOUT) codes |= StatusLed::mask(StatusLed::POWER_DIPPED);
+		if (reason == ESP_RST_PANIC || reason == ESP_RST_INT_WDT || reason == ESP_RST_TASK_WDT ||
+			reason == ESP_RST_WDT) codes |= StatusLed::mask(StatusLed::CRASHED);
+	}
+	return codes;
+}
+
+static void update_status_led() {
+	static StatusLed led;
+	const uint8_t pin = osboard::RELAY_BOARD.status_led;
+	if (pin == osboard::UNUSED_PIN) return;
+	static uint32_t last = 0;
+	const uint32_t now = millis();
+	if (now - last < 10) return;
+	last = now;
+	const StatusLed::Mode mode = wifi_setup_active || (!useEth && os.get_wifi_mode() == OS_WIFI_MODE_AP) ?
+		StatusLed::SETUP : os.network_connected() ? StatusLed::ONLINE : StatusLed::CONNECTING;
+	digitalWrite(pin, led.lit(now, mode, status_led_codes()) ? LOW : HIGH);
+}
+
+/** Setup hotspot: opened by losing WiFi or holding the setup button. Never
+ *  reboots, so programs keep running throughout. */
+static void service_wifi_setup() {
+	static WifiFallback fallback;
+	const uint32_t now = millis();
+	update_status_led();
+	if (useEth || os.get_wifi_mode() != OS_WIFI_MODE_STA || os.state == OS_STATE_WAIT_REBOOT ||
+		firmware_update_display_active()) return;
+
+	if (wifi_setup_active && wifi_setup_submitted) {
+		begin_wifi_attempt();
+		wifi_setup_submitted = false;
+		fallback.submitted(now);
+	}
+	const bool connected = WiFi.status() == WL_CONNECTED && (uint32_t)WiFi.localIP() != 0 &&
+		(!wifi_setup_active || WiFi.SSID() == os.wifi_ssid);
+	const uint8_t clients = wifi_setup_active ? WiFi.softAPgetStationNum() : 0;
+	const bool pressed = digitalReadExt(osboard::RELAY_BOARD.setup_button) == LOW;
+
+	switch (fallback.update(now, connected, clients, pressed)) {
+	case WifiFallback::OPEN:
+		DEBUG_PRINTLN(F("WiFi setup hotspot opened"));
+		// Automatic reconnects scan constantly and would make the hotspot unusable.
+		WiFi.setAutoReconnect(false);
+		if (!connected) WiFi.disconnect(false, false);
+		start_wifi_setup();
+		if (!dns) dns = new DNSServer();
+		dns->setErrorReplyCode(DNSReplyCode::NoError);
+		dns->start(53, "*", WiFi.softAPIP());
+		os.state = OS_STATE_WIFI_SETUP;
+		break;
+	case WifiFallback::RETRY:
+		begin_wifi_attempt();
+		break;
+	case WifiFallback::REVERT:
+		os.load_wifi_config();
+		begin_wifi_attempt();
+		break;
+	case WifiFallback::SAVE:
+		os.sopt_save(SOPT_STA_SSID, os.wifi_ssid.c_str());
+		os.sopt_save(SOPT_STA_PASS, os.wifi_pass.c_str());
+		os.sopt_save(SOPT_STA_BSSID_CHL, wifi_setup_bssid.c_str());
+		os.load_wifi_config();
+		break;
+	case WifiFallback::CLOSE:
+		DEBUG_PRINTLN(F("WiFi setup hotspot closed"));
+		dns->stop();
+		stop_wifi_setup();
+		WiFi.setAutoReconnect(true);
+		os.save_network_ip();
+		os.status.req_mqtt_restart = true;
+		os.status.req_ntpsync = 1;
+		os.state = OS_STATE_CONNECTED;
+		break;
+	default:
+		break;
+	}
+}
+#endif
+
 uint32_t currpoll_timeout = 0;
 #if defined(ARDUINO)
 static unsigned char pending_overcurrent_sid = 0;
@@ -766,7 +892,18 @@ void do_loop()
 	#if defined(ESP8266)
 	static uint32_t wifi_bssid_fallback_at = 0;
 	#endif
+	#if defined(OS_WIFI_FALLBACK)
+	service_wifi_setup();
+	#endif
 	switch(os.state) {
+	#if defined(OS_WIFI_FALLBACK)
+	case OS_STATE_WIFI_SETUP:
+		dns->processNextRequest();
+		if(update_server) update_server->handleClient();
+		loop_otf(os.network_connected());
+		connecting_timeout = 0;
+		break;
+	#endif
 	case OS_STATE_INITIAL:
 		if(useEth) {
 			connecting_with_bssid = false;

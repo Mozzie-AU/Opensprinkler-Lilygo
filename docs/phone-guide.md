@@ -22,6 +22,12 @@ The controller calls each sprinkler zone a **station**. This one has four, 1 to 
 
 9. Put your phone back on your **home WiFi** and turn mobile data back on.
 
+**It says "Could not connect"?** Check the password and try again.
+
+**The page vanished?** Look at the red light on the controller. One short blip every 5 seconds
+means it worked. Look in your router's device list for a name starting with **os-** to find
+the address.
+
 **Can't see your home WiFi?** The controller only works with 2.4 GHz WiFi, not 5 GHz.
 
 ---
@@ -79,15 +85,38 @@ Schedules are stored in the controller. They keep running when your phone is off
 | It worked before, but not now | Its address may have changed. Look in your router's device list for a name starting with **os-** |
 | Stations 5 to 8 do nothing | That's normal. This controller has four |
 | Water won't stop | Turn off the **tap** first, then the controller's power |
-| New router or WiFi password | See below |
+| New router or WiFi password | See **Changing your WiFi** below |
+| The red light is flashing | See **What the red light means** below |
 
 ### Changing your WiFi
 
-**Before** you change your router or WiFi password, while the app still works:
+1. Change your router or WiFi password.
+2. Wait **5 minutes**. The controller opens its own **OS_** network again.
+3. Do **Part 1** again.
 
-1. Main menu > **Edit Options** > **Reset** > **Reset Wireless Settings**.
-2. Change your WiFi, then do Part 1 again.
+In a hurry? If your controller has a setup button, hold it for 5 seconds.
+Your watering schedules are kept, and keep running, the whole time.
 
-If the WiFi has already changed, the controller can't be reached from a phone.
-Give your router its old network name and password if you can. Otherwise, ask whoever
-set the controller up to re-flash it.
+### What the red light means
+
+| Red light | Meaning |
+|---|---|
+| Solid for a few seconds at power-up | Starting |
+| One short blip every 5 seconds | **All is well**: online, no faults |
+| Slow, even blink (1 s on, 1 s off) | Trying to join WiFi. Watering still runs |
+| Fast, even blink (4 a second) | WiFi setup hotspot is open |
+| Groups of flashes with a 2 second pause | Count the flashes and use the table below |
+| Stays solid, or stays dark | Firmware not running. Power off and on |
+
+| Flashes | Meaning | What to do |
+|---|---|---|
+| 2 | Watering on hold: rain delay, rain or soil sensor, or paused | Usually nothing |
+| 3 | Watering switched off in the app | Side menu > Enable Operation |
+| 4 | Clock not set | Check the internet connection. **Programs can run at the wrong time** |
+| 5 | No weather update for over a day | Check internet and weather settings |
+| 6 | Settings storage failed | Back up, erase and re-flash |
+| 7 | Restarted because the supply voltage dipped | Check the power supply and wiring |
+| 8 | Restarted after a crash | If it repeats, report it |
+
+Several codes take turns. Codes show only while online; the WiFi patterns come first.
+Codes 7 and 8 clear after a day or at the next normal restart.

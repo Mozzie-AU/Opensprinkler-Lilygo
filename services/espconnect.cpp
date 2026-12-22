@@ -22,13 +22,9 @@
 #include "espconnect.h"
 #include "platform/hostname.h"
 
-String scan_network() {
-	WiFi.mode(WIFI_STA);
-	hostname_apply_wifi();
-	WiFi.disconnect();
-	unsigned char n = WiFi.scanNetworks();
+static String scan_results_json(int found) {
+	unsigned char n = found > 0 ? (found > 40 ? 40 : found) : 0; // limit to 40 ssids max
 	String json;
-	if (n>40) n = 40; // limit to 40 ssids max
 	// maintain old format of wireless network JSON for mobile app compat
 	json = "{\"ssids\":[";
 	for(int i=0;i<n;i++) {
@@ -49,6 +45,22 @@ String scan_network() {
 	}
 	json += "]}";
 	return json;
+}
+
+String scan_network() {
+	WiFi.mode(WIFI_STA);
+	hostname_apply_wifi();
+	WiFi.disconnect();
+	return scan_results_json(WiFi.scanNetworks());
+}
+
+String scan_network_keep_connection() {
+	int found = WiFi.scanNetworks();
+	if (found < 0) { // a connection attempt was still winding down
+		delay(500);
+		found = WiFi.scanNetworks();
+	}
+	return scan_results_json(found);
 }
 
 void start_network_ap(const char *ssid, const char *pass) {

@@ -656,7 +656,8 @@ bool OpenSprinkler::network_connected(void) {
 	if(useEth)
 		return eth.connected();
 	else
-		return (get_wifi_mode()==OS_WIFI_MODE_STA && WiFi.status()==WL_CONNECTED && state==OS_STATE_CONNECTED);
+		return (get_wifi_mode()==OS_WIFI_MODE_STA && WiFi.status()==WL_CONNECTED &&
+			(state==OS_STATE_CONNECTED || state==OS_STATE_WIFI_SETUP));
 }
 
 /** Reboot controller */
@@ -790,6 +791,10 @@ static bool probe_revision1_strap() {
 #endif
 #endif
 
+#if defined(ARDUINO)
+bool storage_mounted = true; // reported by the status LED
+#endif
+
 /** Initialize pins, controller variables, LCD */
 void OpenSprinkler::begin() {
 	hw_type = HW_TYPE_UNKNOWN;
@@ -841,7 +846,10 @@ void OpenSprinkler::begin() {
 #elif defined(ESP32) && defined(OS_RELAY_BOARD)
 	// Relays first: they must be off before anything slower runs.
 	drio = new RelayOutput(osboard::RELAY_BOARD);
+	pinModeExt(osboard::RELAY_BOARD.status_led, OUTPUT); // solid light until the main loop runs
+	digitalWriteExt(osboard::RELAY_BOARD.status_led, LOW);
 	osboard::select(osboard::PROFILE_RELAY_BOARD);
+	pinModeExt(osboard::RELAY_BOARD.setup_button, INPUT_PULLUP);
 	Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
 	hw_type = HW_TYPE_AC; // dry contacts, normally switching 24VAC
 	gpio_set_main_expander(drio);
@@ -976,6 +984,7 @@ void OpenSprinkler::begin() {
 	#else
 	const bool filesystem_ready = LittleFS.begin();
 	#endif
+	storage_mounted = filesystem_ready;
 	if(!filesystem_ready) {
 		// Mounting failed even after the platform's filesystem recovery attempt.
 		lcd.setCursor(0, 0);
@@ -2321,20 +2330,7 @@ void OpenSprinkler::options_setup() {
 		nvdata.reboot_cause = REBOOT_CAUSE_POWERON;
 		nvdata_save();
 		#if defined(ARDUINO)
-		wifi_ssid = sopt_load(SOPT_STA_SSID);
-		wifi_pass = sopt_load(SOPT_STA_PASS);
-		sopt_load(SOPT_STA_BSSID_CHL, tmp_buffer);
-		if(tmp_buffer[0]!=0) {
-			char *mac = strchr(tmp_buffer, '@');
-			if(mac!=NULL && isValidMAC(tmp_buffer)) { // check if bssid is valid MAC
-				*mac=0; // terminate MAC string
-				int chl = atoi(mac+1);
-				if(chl>=0 && chl<=255) {
-					str2mac(tmp_buffer, wifi_bssid);
-					wifi_channel = chl;
-				}
-			}
-		}
+		load_wifi_config();
 		#endif
 		parse_otc_config();
 
@@ -3448,6 +3444,25 @@ void OpenSprinkler::set_screen_led(unsigned char status) {
 #endif
 
 #if defined(ARDUINO)
+
+/** Load the saved WiFi network into the controller variables */
+void OpenSprinkler::load_wifi_config() {
+	wifi_channel = 255;
+	wifi_ssid = sopt_load(SOPT_STA_SSID);
+	wifi_pass = sopt_load(SOPT_STA_PASS);
+	sopt_load(SOPT_STA_BSSID_CHL, tmp_buffer);
+	if(tmp_buffer[0]!=0) {
+		char *mac = strchr(tmp_buffer, '@');
+		if(mac!=NULL && isValidMAC(tmp_buffer)) { // check if bssid is valid MAC
+			*mac=0; // terminate MAC string
+			int chl = atoi(mac+1);
+			if(chl>=0 && chl<=255) {
+				str2mac(tmp_buffer, wifi_bssid);
+				wifi_channel = chl;
+			}
+		}
+	}
+}
 
 void OpenSprinkler::reset_to_ap() {
 	iopts[IOPT_WIFI_MODE] = OS_WIFI_MODE_AP;

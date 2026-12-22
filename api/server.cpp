@@ -130,27 +130,52 @@ String get_ap_ssid() {
 
 static String scanned_ssids;
 
+#if defined(OS_WIFI_FALLBACK)
+// Set while the setup hotspot runs beside normal operation (see main.cpp).
+bool wifi_setup_active = false;
+bool wifi_setup_submitted = false; // new details are in os.wifi_ssid/wifi_pass
+String wifi_setup_bssid;           // optional "mac@channel" that came with them
+#endif
+
+static bool wifi_setup_allowed() {
+	#if defined(OS_WIFI_FALLBACK)
+	if (wifi_setup_active) return true;
+	#endif
+	return os.get_wifi_mode()==OS_WIFI_MODE_AP;
+}
+
 void on_ap_home(OTF_PARAMS_DEF) {
-	if(os.get_wifi_mode()!=OS_WIFI_MODE_AP) return;
+	if(!wifi_setup_allowed()) return;
 	print_header_compressed_html(OTF_PARAMS, ap_home_html_gz_len);
 	//res.writeBodyChunk((char *) "%s", ap_home_html_gz);
 	res.writeBodyData((const __FlashStringHelper*)ap_home_html_gz, ap_home_html_gz_len);
 }
 
 void on_ap_scan(OTF_PARAMS_DEF) {
-	if(os.get_wifi_mode()!=OS_WIFI_MODE_AP) return;
+	if(!wifi_setup_allowed()) return;
 	print_header(OTF_PARAMS, CT_JSON, scanned_ssids.length());
 	res.writeBodyChunk((char *)"%s",scanned_ssids.c_str());
 }
 
 void on_ap_change_config(OTF_PARAMS_DEF) {
-	if(os.get_wifi_mode()!=OS_WIFI_MODE_AP) return;
+	if(!wifi_setup_allowed()) return;
 	char *ssid = req.getQueryParameter("ssid");
 	if(ssid!=NULL&&strlen(ssid)!=0) {
 		bool storage_ok = true;
 		os.wifi_ssid = ssid;
 		os.wifi_pass = req.getQueryParameter("pass");
 		char *extra = req.getQueryParameter("extra");
+		#if defined(OS_WIFI_FALLBACK)
+		if (wifi_setup_active) {
+			// Try the details first. They are stored only if they work, so a typo
+			// cannot lose the saved network.
+			char *at = extra ? strchr(extra, '@') : NULL;
+			wifi_setup_bssid = (at && isValidMAC(extra)) ? extra : "";
+			wifi_setup_submitted = true;
+			otf_send_result(OTF_PARAMS, HTML_SUCCESS, nullptr);
+			return;
+		}
+		#endif
 		if(extra!=NULL) { // bssid and channel are in the format of xx:xx:xx:xx:xx:xx@ch
 			char *mac = strchr(extra, '@'); // search for symbol @
 			if(mac==NULL || !isValidMAC(extra)) { // if not found or if MAC is invalid
@@ -187,13 +212,21 @@ void on_ap_change_config(OTF_PARAMS_DEF) {
 void reboot_in(uint32_t ms);
 
 void on_ap_try_connect(OTF_PARAMS_DEF) {
-	if(os.get_wifi_mode()!=OS_WIFI_MODE_AP) return;
+	if(!wifi_setup_allowed()) return;
+	bool joined = WiFi.status() == WL_CONNECTED;
+	#if defined(OS_WIFI_FALLBACK)
+	// The old network may still be up for a moment after new details arrive.
+	if (wifi_setup_active) joined = joined && !wifi_setup_submitted && WiFi.SSID() == os.wifi_ssid;
+	#endif
 	String json = "{";
 	json += F("\"ip\":");
-	json += (WiFi.status() == WL_CONNECTED) ? (uint32_t)WiFi.localIP() : 0;
+	json += joined ? (uint32_t)WiFi.localIP() : 0;
 	json += F("}");
 	print_header(OTF_PARAMS, CT_JSON, json.length());
 	res.writeBodyChunk((char *)"%s",json.c_str());
+	#if defined(OS_WIFI_FALLBACK)
+	if (wifi_setup_active) return; // main loop finishes up; no reboot, so watering continues
+	#endif
 	if(WiFi.status() == WL_CONNECTED && WiFi.localIP()) {
 		os.iopts[IOPT_WIFI_MODE] = OS_WIFI_MODE_STA;
 		os.iopts_save();
@@ -3300,6 +3333,42 @@ void start_server_ap() {
 	os.lcd.setCursor(0, 2);
 	os.lcd.print(WiFi.softAPIP());
 }
+
+#if defined(OS_WIFI_FALLBACK)
+static void on_setup_missing(OTF_PARAMS_DEF) {
+	if (wifi_setup_active) {
+		on_ap_home(OTF_PARAMS);
+		return;
+	}
+	res.writeStatus(404, F("Not found"));
+	res.writeHeader(F("content-type"), F("text/plain"));
+	res.writeBodyChunk(F("The requested page does not exist"));
+}
+
+/** Open the setup hotspot without stopping the controller or dropping WiFi. */
+void start_wifi_setup() {
+	if(!otf) return;
+	WiFi.mode(WIFI_AP_STA);
+	WiFi.softAP(get_ap_ssid().c_str());
+	scanned_ssids = scan_network_keep_connection();
+	start_server_client(); // the API must exist even if WiFi has been down since boot
+	otf->on("/", on_ap_home);
+	otf->on("/jsap", on_ap_scan);
+	otf->on("/ccap", on_ap_change_config);
+	otf->on("/jtap", on_ap_try_connect);
+	otf->onMissingPage(on_setup_missing);
+	wifi_setup_submitted = false;
+	wifi_setup_active = true;
+}
+
+void stop_wifi_setup() {
+	wifi_setup_active = false;
+	wifi_setup_submitted = false;
+	WiFi.softAPdisconnect(true);
+	if(otf) otf->on("/", server_home);
+	start_server_client();
+}
+#endif
 
 #endif
 
