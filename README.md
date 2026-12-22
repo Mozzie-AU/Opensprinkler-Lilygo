@@ -64,6 +64,30 @@ network. Controlling watering still needs the device password.
 Several codes take turns. Codes show only while online; the WiFi patterns come first.
 Codes 7 and 8 clear after a day or at the next normal restart.
 
+## Hardware notes
+
+Full wiring and pin map: [docs/relay-boards.md](docs/relay-boards.md).
+
+- **Power:** the board takes 12-24 V **DC** (or 5 V over USB-C). Valves need a separate 24 V **AC**
+  transformer. Never connect 24 V AC to the board's DC input.
+- **Varistors:** fit one **TDK/EPCOS S14K35** (B72214S0350K101, 35 V AC) per valve, from the relay's
+  NO terminal to valve common. Don't fit it across the relay contacts: varistors usually fail short,
+  and there that would hold the valve open. Mains types (275 V AC) won't protect a 24 V circuit.
+- **Fuse:** fuse the 24 V AC supply to suit the transformer. The board can't sense current, so it
+  won't detect a shorted solenoid or a broken valve wire.
+- **Setup button (optional):** a normally open push button from GPIO 15 to GND.
+- **Clock module (recommended):** a DS1307 or PCF8563 on GPIO 33 (SDA) and 32 (SCL), with I2C
+  pull-ups to 3.3 V, never 5 V. Without one, a power cut with no internet leaves the clock wrong,
+  and programs can run at the wrong time until the board reconnects.
+
+## Updating the firmware
+
+- **Over WiFi:** open `http://<board address>/update` and upload `firmware.bin`.
+- **Over USB:** flash `firmware.factory.bin` at `0x0` without erasing.
+
+Both keep settings, programs and WiFi details. Export a backup from the app first
+(side menu > **Export Configuration**).
+
 ---
 
 ### View Full Documentation:
