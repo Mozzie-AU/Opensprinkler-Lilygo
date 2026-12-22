@@ -4,7 +4,7 @@ Runs the official OpenSprinkler firmware on third-party ESP32 relay boards.
 
 | Board | PlatformIO env | Status |
 |---|---|---|
-| LilyGO T-Relay, 4 channel (ESP32-WROVER, 4 MB) | `trelay4_esp32` | Compiles; partial emulator boot. **Not yet run on hardware** |
+| LilyGO T-Relay, 4 channel (ESP32-WROVER, 4 MB) | `trelay4_esp32` | Compiles and flashes. **Bench testing not finished** |
 | LilyGO T-Relay S3, 6 channel (16 MB) | `trelay6_esp32s3` | Compiles only |
 
 ## T-Relay 4 channel pin map
@@ -30,13 +30,20 @@ HTTP or Remote stations (a Remote station can be a second controller).
 
 ## Flashing
 
-The 4-channel board needs LilyGO's T-U2T adapter. For the first install, write the
-combined image at address 0. This replaces everything on the board:
+The 4-channel board needs LilyGO's T-U2T adapter. For the first install, write
+`firmware.factory.bin` at address `0x0`, either way:
 
-    esptool --chip esp32 --baud 460800 write_flash 0x0 firmware.factory.bin
+- **Browser (nothing to install):** open <https://espressif.github.io/esptool-js/> in Chrome or
+  Edge, connect at 460800 baud, set the address to `0x0`, choose the file and program it.
+- **Command line:**
 
-Then join the `OS_xxxxxx` WiFi network and open http://192.168.4.1. The default
-device password is `opendoor`; change it.
+      esptool --chip esp32 --baud 460800 write-flash 0x0 firmware.factory.bin
+
+Flashing replaces the firmware but **keeps saved settings, programs and WiFi details**. To
+start clean, erase the whole flash first (Erase Flash in the browser tool, or
+`esptool --chip esp32 erase-flash`).
+
+Then follow [WiFi setup](../README.md#wifi-setup).
 
 There are two app slots, so later updates should work over WiFi using
 `firmware.bin` (not the factory image). Official online updates do not apply to
